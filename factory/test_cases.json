@@ -1,0 +1,207 @@
+{
+  "package": "Parole_Eligibility",
+  "with_clauses": ["Parole_Eligibility"],
+  "use_clauses": ["Parole_Eligibility"],
+  "cases": [
+    {
+      "name": "records_disagree_subject_mismatch",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 2_555, Offence => Parole_Eligibility.Standard)",
+        "HMP_R   : HMPPS_Record         := (Subject => 99999, Sentence_Start => 45_000, Recall_Active => False)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => True)",
+        "PB_R    : Parole_Board_Record  := (Subject => 12345, Risk_Assessment_Passed => True)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 46_700)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Records_Disagree",
+        "Days = 0"
+      ],
+      "comment": "MoJ says subject 12345, HMPPS says 99999 — sources disagree, no eligibility regardless of other gates"
+    },
+    {
+      "name": "records_disagree_parole_board_mismatch",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 2_555, Offence => Parole_Eligibility.Standard)",
+        "HMP_R   : HMPPS_Record         := (Subject => 12345, Sentence_Start => 45_000, Recall_Active => False)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => True)",
+        "PB_R    : Parole_Board_Record  := (Subject => 77777, Risk_Assessment_Passed => True)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 46_700)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Records_Disagree",
+        "Days = 0"
+      ],
+      "comment": "Four sources agree subject 12345 but Parole_Board record references subject 77777 — five-way disagreement, screening fails"
+    },
+    {
+      "name": "sentence_too_short_for_eds",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 730, Offence => Parole_Eligibility.Standard)",
+        "HMP_R   : HMPPS_Record         := (Subject => 12345, Sentence_Start => 45_000, Recall_Active => False)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => True)",
+        "PB_R    : Parole_Board_Record  := (Subject => 12345, Risk_Assessment_Passed => True)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 46_700)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Sentence_Out_Of_EDS_Range",
+        "Days = 0"
+      ],
+      "comment": "730-day (2-year) sentence is below the Min_EDS_Sentence_Days threshold of 1_460 — this is the HDC/SDS regime, not the EDS regime. Parole Board referral is not the right path."
+    },
+    {
+      "name": "sentence_too_long_for_eds",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 10_950, Offence => Parole_Eligibility.Standard)",
+        "HMP_R   : HMPPS_Record         := (Subject => 12345, Sentence_Start => 45_000, Recall_Active => False)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => True)",
+        "PB_R    : Parole_Board_Record  := (Subject => 12345, Risk_Assessment_Passed => True)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 46_700)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Sentence_Out_Of_EDS_Range",
+        "Days = 0"
+      ],
+      "comment": "10_950-day (30-year) sentence is above the Max_EDS_Sentence_Days threshold of 9_125 — this is in IPP / Life territory, not the EDS regime."
+    },
+    {
+      "name": "excluded_offence_terror",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 2_555, Offence => Parole_Eligibility.Terror_Offence)",
+        "HMP_R   : HMPPS_Record         := (Subject => 12345, Sentence_Start => 45_000, Recall_Active => False)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => True)",
+        "PB_R    : Parole_Board_Record  := (Subject => 12345, Risk_Assessment_Passed => True)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 46_700)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Excluded_Offence",
+        "Days = 0"
+      ],
+      "comment": "Terror offences are statutorily excluded from this Parole referral path post-CTSA 2021 — not eligible regardless of other gates"
+    },
+    {
+      "name": "recall_active_blocks_referral",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 2_555, Offence => Parole_Eligibility.Standard)",
+        "HMP_R   : HMPPS_Record         := (Subject => 12345, Sentence_Start => 45_000, Recall_Active => True)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => True)",
+        "PB_R    : Parole_Board_Record  := (Subject => 12345, Risk_Assessment_Passed => True)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 46_700)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Recall_Active",
+        "Days = 0"
+      ],
+      "comment": "HMPPS reports recall active — recalled prisoners go through a different (post-recall) review path, not forward-Parole-referral screening"
+    },
+    {
+      "name": "pre_parole_window",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 2_555, Offence => Parole_Eligibility.Standard)",
+        "HMP_R   : HMPPS_Record         := (Subject => 12345, Sentence_Start => 45_000, Recall_Active => False)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => True)",
+        "PB_R    : Parole_Board_Record  := (Subject => 12345, Risk_Assessment_Passed => True)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 45_100)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Pre_Parole_Window",
+        "Days = 0"
+      ],
+      "comment": "Sentence_Start=45_000, length=2_555. PED = 45_000 + (2_555*2/3) = 45_000 + 1_703 = 46_703. Window opens at 46_703 - 182 = 46_521. As_Of_Date=45_100 is well before window open, too early"
+    },
+    {
+      "name": "risk_assessment_failed",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 2_555, Offence => Parole_Eligibility.Standard)",
+        "HMP_R   : HMPPS_Record         := (Subject => 12345, Sentence_Start => 45_000, Recall_Active => False)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => True)",
+        "PB_R    : Parole_Board_Record  := (Subject => 12345, Risk_Assessment_Passed => False)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 46_600)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Risk_Or_Probation_Failed",
+        "Days = 0"
+      ],
+      "comment": "Records agree, sentence in range, standard offence, no recall, within Parole window — but Parole Board risk assessment failed. Referral not advanced."
+    },
+    {
+      "name": "probation_address_missing",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 2_555, Offence => Parole_Eligibility.Standard)",
+        "HMP_R   : HMPPS_Record         := (Subject => 12345, Sentence_Start => 45_000, Recall_Active => False)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => False)",
+        "PB_R    : Parole_Board_Record  := (Subject => 12345, Risk_Assessment_Passed => True)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 46_600)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Risk_Or_Probation_Failed",
+        "Days = 0"
+      ],
+      "comment": "Risk assessment passed but Probation reports no approved address available — referral cannot advance without an address to release to. Same enum value (Risk_Or_Probation_Failed) captures both failure modes."
+    },
+    {
+      "name": "eligible_for_parole_board_referral",
+      "procedure": "Decide",
+      "decls": [
+        "MoJ_R   : MoJ_Record           := (Subject => 12345, Sentence_Start => 45_000, Sentence_Length_Days => 2_555, Offence => Parole_Eligibility.Standard)",
+        "HMP_R   : HMPPS_Record         := (Subject => 12345, Sentence_Start => 45_000, Recall_Active => False)",
+        "Prob_R  : Probation_Record     := (Subject => 12345, Approved_Address_Available => True)",
+        "PB_R    : Parole_Board_Record  := (Subject => 12345, Risk_Assessment_Passed => True)",
+        "Citi_R  : Citizen_Record       := (Subject => 12345)",
+        "Ctx     : Query_Context        := (As_Of_Date => 46_600)",
+        "Days    : Days_Counter",
+        "Rsn     : Decision_Reason"
+      ],
+      "call": "Decide (MoJ_R, HMP_R, Prob_R, PB_R, Citi_R, Ctx, Days, Rsn)",
+      "checks": [
+        "Rsn = Eligible_For_Parole_Board_Referral",
+        "Days = 0"
+      ],
+      "comment": "All gates pass: records agree across all five sources, 2_555-day sentence in EDS range, standard offence, no recall, day 46_600 within Parole window (opens 46_521), risk assessment passed, probation address available. Referral advances."
+    }
+  ]
+}

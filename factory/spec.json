@@ -1,0 +1,58 @@
+{
+  "project_name": "Parole_Eligibility",
+  "project_summary": "UK Parole Board referral eligibility (Extended Determinate Sentence path) in formally-verified SPARK 2014. Pre-Parole-Board screening calculator: given multi-source crown-data records about a subject's sentence, recall status, probation address, and Parole Board risk assessment, decides whether HMPPS should refer for an EDS release decision. Models the statutory eligibility gates only — does NOT model the Parole Board's actual release decision, oral-hearing logic, or victim-notification workflow. Chapter 4 of The Dark Factory's civic software series, completing the MoJ trio with Chapter 1 (HMPPS sentence release) and Chapter 3 (HDC eligibility).",
+  "components": [
+    {"name": "Parole_Eligibility", "purpose": "Decide whether a subject is eligible for Parole Board referral from MoJ/HMPPS/Probation/Parole_Board/Citizen records"}
+  ],
+  "functional_requirements": [
+    "FR-1: Five distinct typed Subject_Id types (MoJ_Subject_Id, HMPPS_Subject_Id, Probation_Subject_Id, Parole_Board_Subject_Id, Citizen_Subject_Id) — each `new Natural`. The compiler must refuse to silently confuse them.",
+    "FR-2: Day_Number is `range 0 .. 100_000` (days from 1901-01-01). Sentence_Start_Day subtype is Day_Number `range 36_525 .. 65_000` (1 Jan 2000 .. ~1 Jan 2078). Sentence_Days subtype is Integer `range 0 .. 18_250` (0..50 years — wider than the EDS-meaningful 4..25 year band so the range-check gate has work to do at runtime, not just compile time). Min_EDS_Sentence_Days : constant Sentence_Days := 1_460 (4 years). Max_EDS_Sentence_Days : constant Sentence_Days := 9_125 (25 years). Days_Counter subtype is Integer `range 0 .. 100_000`.",
+    "FR-3: Custodial_Fraction_Numerator : constant Natural := 2 and Custodial_Fraction_Denominator : constant Natural := 3 (subjects serve 2/3 of the EDS custodial period before Parole Board referral). Parole_Window_Days : constant Natural := 182 (26 weeks).",
+    "FR-4: Offence_Class is an enum with exactly four values in order: Standard, Sexual_Offence, Terror_Offence, Life_Mandatory. Only `Standard` is parole-eligible via this path.",
+    "FR-5: MoJ_Record is a record with fields Subject : MoJ_Subject_Id; Sentence_Start : Sentence_Start_Day; Sentence_Length_Days : Sentence_Days; Offence : Offence_Class.",
+    "FR-6: HMPPS_Record is a record with fields Subject : HMPPS_Subject_Id; Sentence_Start : Sentence_Start_Day; Recall_Active : Boolean.",
+    "FR-7: Probation_Record is a record with fields Subject : Probation_Subject_Id; Approved_Address_Available : Boolean.",
+    "FR-8: Parole_Board_Record is a record with fields Subject : Parole_Board_Subject_Id; Risk_Assessment_Passed : Boolean.",
+    "FR-9: Citizen_Record is a record with field Subject : Citizen_Subject_Id.",
+    "FR-10: Query_Context is a record with field As_Of_Date : Day_Number.",
+    "FR-11: Records_Agree is an expression function returning Boolean. It checks Natural(MoJ.Subject) = Natural(HMPPS.Subject) and that subject value equals Natural(Probation.Subject), Natural(Parole_Board.Subject), Natural(Citizen.Subject) — all five sources must agree on subject identity. It also checks MoJ.Sentence_Start = HMPPS.Sentence_Start. The Natural casts drop type-distinction ONLY here.",
+    "FR-12: Parole_Eligibility_Day(Sentence_Start, Sentence_Length) is a function returning Day_Number with Post => Parole_Eligibility_Day'Result = Day_Number(Sentence_Start) + Day_Number(Sentence_Length * Custodial_Fraction_Numerator / Custodial_Fraction_Denominator).",
+    "FR-13: Decision_Reason is an enum with exactly seven values in order: Records_Disagree, Sentence_Out_Of_EDS_Range, Excluded_Offence, Recall_Active, Pre_Parole_Window, Risk_Or_Probation_Failed, Eligible_For_Parole_Board_Referral.",
+    "FR-14: Decide procedure: in MoJ : MoJ_Record; in HMPPS : HMPPS_Record; in Probation : Probation_Record; in Parole_Board : Parole_Board_Record; in Citizen : Citizen_Record; in Context : Query_Context; out Days_Until_Parole : Days_Counter; out Reason : Decision_Reason. Postcondition enumerates ALL SEVEN cases, mutually exclusive, in the same order as Decision_Reason: (if Reason = Records_Disagree then Days_Until_Parole = 0 and not Records_Agree(...)) and then (if Reason = Sentence_Out_Of_EDS_Range then Days_Until_Parole = 0 and Records_Agree(...) and (MoJ.Sentence_Length_Days < Min_EDS_Sentence_Days or MoJ.Sentence_Length_Days > Max_EDS_Sentence_Days)) and then (if Reason = Excluded_Offence then Days_Until_Parole = 0 and Records_Agree(...) and sentence in EDS range and MoJ.Offence /= Standard) and then (if Reason = Recall_Active then ... and HMPPS.Recall_Active) and then (if Reason = Pre_Parole_Window then ... Context.As_Of_Date < Parole_Eligibility_Day(...) - Day_Number(Parole_Window_Days)) and then (if Reason = Risk_Or_Probation_Failed then ... within window and (not Parole_Board.Risk_Assessment_Passed or not Probation.Approved_Address_Available)) and then (if Reason = Eligible_For_Parole_Board_Referral then Records_Agree(...) and sentence in EDS range and Offence = Standard and not Recall_Active and As_Of_Date >= window-open day and Parole_Board.Risk_Assessment_Passed and Probation.Approved_Address_Available and Days_Until_Parole = 0). Same nested-implication pattern as HDC's Decide.",
+    "FR-15: When Records_Agree is false, Reason = Records_Disagree, Days_Until_Parole = 0. Sources disagreement is the highest-precedence gate — even an obviously-eligible looking case must surface as Records_Disagree if the five subject IDs don't all match."
+  ],
+  "acceptance_criteria": [
+    "Body compiles cleanly under gprbuild -gnatc",
+    "All Decide postcondition obligations discharged by gnatprove --level=0 (level 0 only — Chapter 3 already established that nested-implication Posts can be discharged at fast-mode for this shape)",
+    "No body re-declares the Records_Agree expression function or Parole_Eligibility_Day function — body provides only the implementation",
+    "No body restates Pre / Post / Global / Depends aspects on any subprogram declaration (R6)"
+  ],
+  "constraints": [
+    "SPARK_Mode => On on BOTH package spec AND package body (aspect does NOT inherit)",
+    "Integer arithmetic only — no floating point",
+    "No `with Interfaces;` needed (pure integer arithmetic, no bit ops)",
+    "All five source records and their subject-id types must appear with their exact spec identifiers"
+  ],
+  "non_functional_requirements": [
+    "Identifiers from the spec are copied character-for-character into the body — no renaming, abbreviation, or pluralisation",
+    "The order of Decision_Reason enum values is significant — it matches the Decide procedure's gate evaluation order"
+  ],
+  "quality_gates": {
+    "acceptance_criteria_behavioral": true
+  },
+  "stakeholders": ["The Dark Factory Ltd"],
+  "target_users": ["HM Prison and Probation Service", "Parole Board for England and Wales", "UK government — civilian-procurement-reform demonstrator"],
+  "tech_stack": ["Ada 2012", "SPARK 2014"],
+  "out_of_scope": [
+    "The Parole Board's actual release decision (this calculator only screens whether the subject is REFERRAL-eligible)",
+    "Oral hearing scheduling and Parole Board panel composition",
+    "Victim Contact Scheme notification timing",
+    "Indeterminate sentences (life, IPP) — tariff-served logic is a separate chapter",
+    "Standard Determinate Sentence (SDS) 50% automatic release — that's the Chapter 1 (HMPPS release) path",
+    "Re-categorisation / open-conditions transfer decisions",
+    "Recall hearings (this screens forward-eligibility, not post-recall review)"
+  ],
+  "milestones": [],
+  "timeline": "Chapter 4 of civic software series",
+  "budget": "free under Apache-2.0"
+}

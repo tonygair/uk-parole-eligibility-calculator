@@ -1,0 +1,10 @@
+project Test_Parole_Eligibility_Component is
+   for Source_Dirs use (".");
+   for Object_Dir  use "obj_test";
+   for Exec_Dir    use ".";
+   for Main        use ("test_parole_eligibility_component.adb");
+   package Compiler is
+      for Default_Switches ("ada") use
+         ("-gnat2012", "-gnata", "-gnatwa", "-gnatVa");
+   end Compiler;
+end Test_Parole_Eligibility_Component;
