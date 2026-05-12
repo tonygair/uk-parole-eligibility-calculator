@@ -1,0 +1,23 @@
+--  parole_eligibility_gui.gpr
+--  ============================================================================
+--  Gnoga front-end project file for Chapter 4 (Parole Board EDS referral
+--  eligibility).
+--
+--  Same shape as Chapter 3 (HDC) — builds a self-contained binary at
+--  exe/parole_eligibility_gui that statically links the SPARK-verified
+--  Parole_Eligibility package into the Gnoga runtime.
+--  ============================================================================
+
+with "gnoga/src/gnoga.gpr";
+with "gnoga/settings.gpr";
+
+project Parole_Eligibility_Gui is
+   for Source_Dirs use ("src/", "gui/");
+   for Object_Dir  use "obj/";
+   for Exec_Dir    use "exe/";
+   for Main use ("parole_eligibility_gui.adb");
+   for Create_Missing_Dirs use "True";
+   package Compiler renames Settings.Compiler;
+   package Binder   renames Settings.Binder;
+   package Linker   renames Settings.Linker;
+end Parole_Eligibility_Gui;
